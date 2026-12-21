@@ -77,8 +77,8 @@ jobs:
           MLFLOW_TRACKING_URI: http://127.0.0.1:5000
           MLFLOW_REGISTRY_URI: http://127.0.0.1:5000
         run: |
-          python scripts/import_mlflow.py
-          python scripts/import_mlflow.py
+          python -m scripts.import_mlflow
+          python -m scripts.import_mlflow
           python - <<'PY'
           import mlflow
           from scripts.import_mlflow import ALIAS, EXPERIMENT, REGISTRY_NAME
