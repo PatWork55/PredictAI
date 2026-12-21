@@ -1,0 +1,31 @@
+{
+  "deployment_candidate_before_test": "mlp",
+  "prepared_input_sha256": {
+    "manifest.json": "995f4154bbc2707234f6ea64259df95fef44d882f2286f7f83d2996a70313359",
+    "train.npz": "378fe95e2df6dca2b79462fe92fa1c0156c342aca44306e31614c21fee63bcd4",
+    "validation.npz": "78785c2b276e047425e2f3ef576f5353c586a082ff91c3d7cd0cc001b4c7c99c",
+    "validation_truncated.npz": "ab02f1ddbbfe9f252d39c8f93a920b3bb2720e9325af8e20e4295164924a573d"
+  },
+  "frozen_artifact_sha256": {
+    "artifacts/fd001_baselines/config.json": "f543e4361b56cc1f3108f8eb5ea19ba7b9d9841fb5a4a4d2f1ef83fa406d80f2",
+    "artifacts/fd001_baselines/metrics.csv": "fc49103780571920f81cf59f8d1d5f3acc9edbff4bdf3ed3bf030d132a1462d0",
+    "artifacts/fd001_preprocessing/scaler.joblib": "a44179429de4213371cb5e4f16f5f61f122a46487531144b3c495ec03f921f1a",
+    "artifacts/fd001_baselines/dummy_mean.joblib": "98d544cc314fd163cec82fafef6d1860bcee8dbcaeb6a66d38c2a0b342467d3a",
+    "artifacts/fd001_baselines/ridge_last.joblib": "5009b01b93ccb48a33c8a8bd3e33a82172fbe46b26389fe934270dc5620f5eea",
+    "artifacts/fd001_baselines/ridge_temporal.joblib": "4e7e3152392390be266638fd362e76b8dde8ca1f9b88e2a8290ad95188e4e9f1",
+    "artifacts/fd001_baselines/hgb_last.joblib": "0cf5af1259b24393c9bf1a2363c304e842d6f15b240d1d0ae4b324813f6c2e99",
+    "artifacts/fd001_baselines/hgb_temporal.joblib": "989561dfe687553be1d2edfef36ce8ec1b61cff53d55e3f7e365bcc6424148ec",
+    "artifacts/fd001_mlp/config.json": "26c6c3f05d916df222c7622c4d9a41173bf8bcb35c081198cd5882baa98083d3",
+    "artifacts/fd001_mlp/model_state.pt": "d11867743c7726fee0fa6ff7cea943e961ba20d22208b1c410df7e5eb8d576eb",
+    "artifacts/fd001_mlp/metrics.csv": "b00e578fefd16ba08669d3bd1168c683a10176cb5ed47c1367b2618b24d7b270",
+    "artifacts/fd001_lstm/config.json": "f70ed69d7838c5fbcdddf47d415cc1b15291fdaf9de24b62baa50561d34c47e4",
+    "artifacts/fd001_lstm/model_state.pt": "eacf138534c8143d0d0614ce744b4fe75b17a392b7090795b2cd834f0566d0e6",
+    "artifacts/fd001_lstm/metrics.csv": "1afcc0f028cb60f190876b36f01c247d39e8d20b76474b0b573864612f9de53d",
+    "artifacts/fd001_gru/config.json": "1dd6644961757cd328788848d442a503e919e43cf6abcab151bf9ffbe47a8d60",
+    "artifacts/fd001_gru/model_state.pt": "0f2cd9216e8793562864ce7eb6f1c064ea2c38d13705f4e19181914732b41d06",
+    "artifacts/fd001_gru/metrics.csv": "06bdb3c598a5ba6d1986f2e6279386cf963fd9e5a3cf72a79865e367aea26c70",
+    "artifacts/fd001_transformer/config.json": "7c4526cbd4e6b76dd9fda31c6a29e6c971f3c8aeef553b3042927070c614dd77",
+    "artifacts/fd001_transformer/model_state.pt": "a0e00b23093f115bf42f1e5bbe84a1df2ce08af29daad637cb7e1dc148df4d75",
+    "artifacts/fd001_transformer/metrics.csv": "01335b8c8c0102e2f28532f31fb4562d1d53748ebd115a21feb91d6e31fa1479"
+  }
+}

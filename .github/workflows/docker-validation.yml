@@ -1,0 +1,76 @@
+name: Validation Docker Compose
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose-integration:
+    name: Construction et intégration des conteneurs
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialiser Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Valider la configuration Compose
+        run: docker compose config --quiet
+
+      - name: Construire l'image FastAPI avec cache de couches
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: api/Dockerfile
+          tags: predictai-api:local
+          load: true
+          cache-from: type=gha,scope=predictai-api
+          cache-to: type=gha,scope=predictai-api,mode=max
+
+      - name: Construire l'image Streamlit avec cache de couches
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: dashboard/Dockerfile
+          tags: predictai-dashboard:local
+          load: true
+          cache-from: type=gha,scope=predictai-dashboard
+          cache-to: type=gha,scope=predictai-dashboard,mode=max
+
+      - name: Préparer et vérifier les données NASA localement
+        run: |
+          docker info
+          bash scripts/prepare_data.sh
+          python scripts/validate_data.py
+          python scripts/verify_science.py
+
+      - name: Démarrer les services et attendre leurs healthchecks
+        run: docker compose --profile monitoring up -d --no-build --wait --wait-timeout 180
+
+      - name: Vérifier DNS interne, inférence HTTP, Streamlit et illustrations
+        run: bash scripts/check_compose.sh
+
+      - name: Vérifier Prometheus, les règles et Grafana provisionné
+        run: bash scripts/check_monitoring.sh
+
+      - name: Collecter les journaux si une étape échoue
+        if: failure()
+        run: docker compose --profile monitoring logs --no-color --timestamps || true
+
+      - name: Arrêter proprement les services
+        if: always()
+        run: docker compose --profile monitoring down --remove-orphans

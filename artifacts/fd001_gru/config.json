@@ -1,0 +1,56 @@
+{
+  "training": {
+    "seed": 42,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "batch_size": 128,
+    "max_epochs": 100,
+    "patience": 10,
+    "cpu_threads": 1
+  },
+  "target_scaling": {
+    "mean": 96.43910367245314,
+    "scale": 63.755520411411524
+  },
+  "device": "cpu",
+  "torch_version": "2.6.0+cpu",
+  "input_shape": [
+    30,
+    15
+  ],
+  "architecture": "gru",
+  "input_size": 15,
+  "hidden_size": 64,
+  "num_layers": 1,
+  "batch_first": true,
+  "bidirectional": false,
+  "output_size": 1,
+  "parameters": 15617,
+  "features": [
+    "sensor_2",
+    "sensor_3",
+    "sensor_4",
+    "sensor_6",
+    "sensor_7",
+    "sensor_8",
+    "sensor_9",
+    "sensor_11",
+    "sensor_12",
+    "sensor_13",
+    "sensor_14",
+    "sensor_15",
+    "sensor_17",
+    "sensor_20",
+    "sensor_21"
+  ],
+  "best_epoch": 6,
+  "epochs": 16,
+  "fit_seconds": 115.42831274699711,
+  "prediction_floor": 0,
+  "input_sha256": {
+    "manifest.json": "995f4154bbc2707234f6ea64259df95fef44d882f2286f7f83d2996a70313359",
+    "train.npz": "378fe95e2df6dca2b79462fe92fa1c0156c342aca44306e31614c21fee63bcd4",
+    "validation.npz": "78785c2b276e047425e2f3ef576f5353c586a082ff91c3d7cd0cc001b4c7c99c",
+    "validation_truncated.npz": "ab02f1ddbbfe9f252d39c8f93a920b3bb2720e9325af8e20e4295164924a573d"
+  }
+}

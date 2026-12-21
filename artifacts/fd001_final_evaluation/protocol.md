@@ -1,0 +1,9 @@
+# Protocole fixé avant la lecture du test officiel FD001
+
+Le **MLP est le candidat provisoire au déploiement**. Il a le meilleur score NASA sur les deux validations et son entraînement sur CPU a duré 10,97 s, contre 82,65 s pour le LSTM, 115,43 s pour le GRU et 192,63 s pour le Transformer. Cette désignation précède l’évaluation du test.
+
+Les neuf configurations, leurs poids, l’ordre des variables, le scaler et les transformations de cible sont figés. Une prédiction est produite pour chacun des 100 moteurs, à partir de ses 30 derniers cycles observés. Une trajectoire trop courte bloque l’évaluation et ses identifiants sont signalés. Toutes les prédictions négatives sont ramenées à zéro après conversion en cycles. Les scores du test servent au bilan final.
+
+Les intervalles à 95 % de MAE et RMSE utilisent 10 000 rééchantillonnages avec remise des moteurs, avec la graine 42 et les mêmes tirages pour chaque modèle. Les erreurs sont regroupées par RUL réelle en quatre tranches, 0–30, 31–60, 61–90 et 91 cycles ou plus. Les temps d’inférence correspondent à la médiane de 25 répétitions après 5 échauffements, sur un lot de 100 fenêtres standardisées et un thread CPU. Ils incluent la représentation et le post-traitement propres au modèle. Ils excluent la lecture, le chargement du modèle et la standardisation commune.
+
+L’explicabilité utilise exclusivement les 20 fenêtres de validation tronquée. L’importance par permutation mesure l’augmentation de RMSE après permutation inter-moteurs des 30 valeurs d’un même capteur, sur 100 tirages à partir de la graine 42. Les gradients intégrés utilisent la fenêtre standardisée nulle et la sortie du MLP en cycles avant écrêtage, avec 128 intervalles et une intégration trapézoïdale. Les attributions sont descriptives et dépendent du modèle et de la référence.

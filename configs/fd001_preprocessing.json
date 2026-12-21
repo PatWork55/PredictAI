@@ -1,0 +1,8 @@
+{
+  "seed": 42,
+  "validation_engines": 20,
+  "window_size": 30,
+  "stride": 1,
+  "rul_cap": null,
+  "feature_candidates": null
+}

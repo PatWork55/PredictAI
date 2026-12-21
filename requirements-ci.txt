@@ -1,0 +1,8 @@
+-r requirements-dev.txt
+-r requirements-mlflow.txt
+
+# Paquets uniquement utilisés pour les contrôles continus.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+pytest-cov==7.1.0
+ruff==0.17.8

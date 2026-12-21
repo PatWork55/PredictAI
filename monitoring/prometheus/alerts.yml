@@ -1,0 +1,35 @@
+groups:
+  - name: predictai-api
+    rules:
+      - alert: PredictAIAPIDisponible
+        expr: up{job="predictai-api"} == 0 or predictai_api_model_ready == 0
+        for: 1m
+        labels:
+          severity: critique
+        annotations:
+          summary: API PredictAI ou modèle MLP indisponible
+          description: La cible API ne répond plus au scrape ou le modèle MLP n’est pas chargé depuis au moins une minute.
+
+      - alert: PredictAIErreursHTTPElevees
+        expr: |
+          sum(rate(predictai_http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(predictai_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: Taux d’erreurs HTTP élevé
+          description: Plus de 5 % des requêtes HTTP échouent avec un code serveur sur cinq minutes.
+
+      - alert: PredictAILatenceP95Elevee
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(predictai_http_request_duration_seconds_bucket[5m]))
+          ) > 2
+        for: 5m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: Latence HTTP P95 supérieure à 2 secondes
+          description: Le 95e percentile de durée totale dépasse 2 secondes pendant cinq minutes.

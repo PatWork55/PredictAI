@@ -1,0 +1,150 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 184, 169, 1)",
+        "name": "Annotations et alertes",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Surveillance opérationnelle de FastAPI et du MLP figé. Ces graphes ne mesurent pas la précision scientifique en production.",
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "État de la cible d’API lors de la collecte Prometheus. Une valeur de 1 indique que le scrape réussit.",
+      "fieldConfig": { "defaults": { "min": 0, "max": 1, "unit": "percentunit", "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } }, "overrides": [] },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "colorMode": "background", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [{ "expr": "up{job=\"predictai-api\"}", "refId": "A" }],
+      "title": "Disponibilité de l’API",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Débit de requêtes HTTP par code de réponse. Les scrapes /metrics sont exclus de ce compteur.",
+      "fieldConfig": { "defaults": { "unit": "reqps", "color": { "mode": "palette-classic" } }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 9, "x": 6, "y": 0 },
+      "id": 2,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [{ "expr": "sum by (status) (rate(predictai_http_requests_total[5m]))", "legendFormat": "HTTP {{status}}", "refId": "A" }],
+      "title": "Requêtes HTTP par seconde",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Part des appels /predict terminés avec un succès HTTP ou une erreur HTTP. Cela ne mesure pas la justesse de la RUL estimée.",
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100, "color": { "mode": "palette-classic" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Succès" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00B8A9" } }] },
+          { "matcher": { "id": "byName", "options": "Erreur" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#E05252" } }] }
+        ]
+      },
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 0 },
+      "id": 3,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "expr": "100 * sum(rate(predictai_predictions_total{result=\"success\"}[5m])) / sum(rate(predictai_predictions_total[5m]))", "legendFormat": "Succès", "refId": "A" },
+        { "expr": "100 * sum(rate(predictai_predictions_total{result=\"error\"}[5m])) / sum(rate(predictai_predictions_total[5m]))", "legendFormat": "Erreur", "refId": "B" }
+      ],
+      "title": "Taux de réussite et d’erreur des prédictions",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Durée totale entre réception de la requête et production de la réponse HTTP, avec moyenne et percentiles estimés.",
+      "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "palette-classic" } }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 8 },
+      "id": 4,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "expr": "sum(rate(predictai_http_request_duration_seconds_sum[5m])) / sum(rate(predictai_http_request_duration_seconds_count[5m]))", "legendFormat": "Moyenne", "refId": "A" },
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(predictai_http_request_duration_seconds_bucket[5m]))) and (sum(rate(predictai_http_request_duration_seconds_count[5m])) > 0)", "legendFormat": "P50", "refId": "B" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(predictai_http_request_duration_seconds_bucket[5m]))) and (sum(rate(predictai_http_request_duration_seconds_count[5m])) > 0)", "legendFormat": "P95", "refId": "C" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(predictai_http_request_duration_seconds_bucket[5m]))) and (sum(rate(predictai_http_request_duration_seconds_count[5m])) > 0)", "legendFormat": "P99", "refId": "D" }
+      ],
+      "title": "Latence HTTP : moyenne, P50, P95 et P99",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Temps mesuré autour du forward PyTorch du MLP, distinct du traitement HTTP et de la standardisation.",
+      "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "palette-classic" } }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 8 },
+      "id": 5,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(predictai_model_inference_duration_seconds_bucket[5m]))) and (sum(rate(predictai_model_inference_duration_seconds_count[5m])) > 0)", "legendFormat": "P50 MLP", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(predictai_model_inference_duration_seconds_bucket[5m]))) and (sum(rate(predictai_model_inference_duration_seconds_count[5m])) > 0)", "legendFormat": "P95 MLP", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(predictai_model_inference_duration_seconds_bucket[5m]))) and (sum(rate(predictai_model_inference_duration_seconds_count[5m])) > 0)", "legendFormat": "P99 MLP", "refId": "C" }
+      ],
+      "title": "Durée d’inférence du MLP",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Temps CPU cumulé consommé par le processus API, converti en cœurs utilisés sur la dernière fenêtre de cinq minutes.",
+      "fieldConfig": { "defaults": { "unit": "suffix:cœur", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 17 },
+      "id": 6,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "single" } },
+      "targets": [{ "expr": "rate(process_cpu_seconds_total[5m])", "legendFormat": "Processus API", "refId": "A" }],
+      "title": "Utilisation CPU du processus API (cœurs)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Mémoire résidente du processus Python qui héberge FastAPI.",
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 17 },
+      "id": 7,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "single" } },
+      "targets": [{ "expr": "process_resident_memory_bytes", "legendFormat": "Mémoire RSS", "refId": "A" }],
+      "title": "Mémoire du processus API (octets)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "Part des requêtes qui terminent par un code serveur 5xx. Ce signal décrit le fonctionnement HTTP, pas la qualité de prédiction.",
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 2 }, { "color": "red", "value": 5 }] } }, "overrides": [] },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 24 },
+      "id": 8,
+      "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "auto" },
+      "targets": [{ "expr": "100 * sum(rate(predictai_http_requests_total{status=~\"5..\"}[5m])) / sum(rate(predictai_http_requests_total[5m]))", "refId": "A" }],
+      "title": "Taux d’erreurs serveur HTTP",
+      "type": "stat"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "predictai-prometheus" },
+      "description": "État de chargement du modèle dans le processus. up indique séparément la joignabilité de la cible Prometheus.",
+      "fieldConfig": { "defaults": { "min": 0, "max": 1, "unit": "none", "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } }, "overrides": [] },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 24 },
+      "id": 9,
+      "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "orientation": "auto", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value" },
+      "targets": [{ "expr": "predictai_api_model_ready", "refId": "A" }],
+      "title": "Modèle MLP chargé",
+      "type": "stat"
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 41,
+  "tags": ["PredictAI", "API", "monitoring"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "PredictAI · Supervision opérationnelle",
+  "uid": "predictai-monitoring",
+  "version": 1
+}

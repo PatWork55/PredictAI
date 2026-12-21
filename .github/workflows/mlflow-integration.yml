@@ -1,0 +1,103 @@
+name: Intégration du profil MLflow
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlflow-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mlflow-registry:
+    name: Import idempotent et Model Registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Python 3.12 et activer le cache pip
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-ci.txt
+            requirements-dev.txt
+            requirements-mlflow.txt
+            requirements-demo.txt
+            requirements.txt
+            requirements-api.txt
+            requirements-dashboard.txt
+
+      - name: Installer les dépendances d'intégration MLflow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-ci.txt
+          python -m pip check
+
+      - name: Récupérer et vérifier C-MAPSS et les artefacts figés
+        run: |
+          python scripts/download_data.py
+          python scripts/validate_data.py
+          python scripts/verify_science.py
+
+      - name: Initialiser Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Valider Compose, profil MLflow compris
+        run: |
+          docker compose config --quiet
+          docker compose --profile mlops config --quiet
+
+      - name: Construire le serveur MLflow avec cache de couches
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: mlops/Dockerfile
+          tags: predictai-mlflow:local
+          load: true
+          cache-from: type=gha,scope=predictai-mlflow
+          cache-to: type=gha,scope=predictai-mlflow,mode=max
+
+      - name: Démarrer MLflow et attendre son healthcheck
+        run: docker compose --profile mlops up -d --no-build --wait --wait-timeout 180 mlflow
+
+      - name: Importer deux fois puis vérifier runs, alias et version uniques
+        env:
+          MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+          MLFLOW_REGISTRY_URI: http://127.0.0.1:5000
+        run: |
+          python scripts/import_mlflow.py
+          python scripts/import_mlflow.py
+          python - <<'PY'
+          import mlflow
+          from scripts.import_mlflow import ALIAS, EXPERIMENT, REGISTRY_NAME
+
+          client = mlflow.tracking.MlflowClient()
+          experiment = client.get_experiment_by_name(EXPERIMENT)
+          runs = client.search_runs([experiment.experiment_id])
+          versions = client.search_model_versions(f"name = '{REGISTRY_NAME}'")
+          candidate = client.get_model_version_by_alias(REGISTRY_NAME, ALIAS)
+          assert len(runs) == 9, f"9 runs attendus, {len(runs)} trouvés"
+          assert len(versions) == 1, f"1 version attendue, {len(versions)} trouvée(s)"
+          assert candidate.version == versions[0].version
+          print(f"{len(runs)} runs, {len(versions)} version, alias {ALIAS} vérifiés.")
+          PY
+
+      - name: Collecter les journaux en cas d'échec
+        if: failure()
+        run: docker compose --profile mlops logs --no-color --timestamps mlflow || true
+
+      - name: Arrêter proprement MLflow
+        if: always()
+        run: docker compose --profile mlops down --remove-orphans

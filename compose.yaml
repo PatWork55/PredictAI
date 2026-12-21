@@ -1,0 +1,255 @@
+services:
+  api:
+    image: predictai-api:local
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      PREDICTAI_ARTIFACTS_DIR: /app/artifacts
+      UVICORN_LOG_LEVEL: ${PREDICTAI_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${PREDICTAI_API_PORT:-8000}:8000"
+    networks: [backend, ingress]
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_preprocessing/manifest.json
+        target: /app/artifacts/fd001_preprocessing/manifest.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_preprocessing/scaler.joblib
+        target: /app/artifacts/fd001_preprocessing/scaler.joblib
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_mlp/model_state.pt
+        target: /app/artifacts/fd001_mlp/model_state.pt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_mlp/config.json
+        target: /app/artifacts/fd001_mlp/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_final_evaluation/metrics.csv
+        target: /app/artifacts/fd001_final_evaluation/metrics.csv
+        read_only: true
+        bind:
+          create_host_path: false
+  dashboard:
+    image: predictai-dashboard:local
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    environment:
+      PREDICTAI_API_URL: ${PREDICTAI_COMPOSE_API_URL:-http://api:8000}
+      PREDICTAI_ARTIFACTS_DIR: /app/artifacts
+      PREDICTAI_DATA_DIR: /app/data/raw
+      STREAMLIT_LOGGER_LEVEL: ${PREDICTAI_LOG_LEVEL:-info}
+    ports:
+      - "${PREDICTAI_DASHBOARD_BIND:-127.0.0.1}:${PREDICTAI_DASHBOARD_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend, ingress]
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_preprocessing/manifest.json
+        target: /app/artifacts/fd001_preprocessing/manifest.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_baselines/metrics.csv
+        target: /app/artifacts/fd001_baselines/metrics.csv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_mlp/config.json
+        target: /app/artifacts/fd001_mlp/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_lstm/config.json
+        target: /app/artifacts/fd001_lstm/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_gru/config.json
+        target: /app/artifacts/fd001_gru/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_transformer/config.json
+        target: /app/artifacts/fd001_transformer/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_final_evaluation/metrics.csv
+        target: /app/artifacts/fd001_final_evaluation/metrics.csv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_final_evaluation/evaluation.json
+        target: /app/artifacts/fd001_final_evaluation/evaluation.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_final_evaluation/permutation_importance.csv
+        target: /app/artifacts/fd001_final_evaluation/permutation_importance.csv
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_ARTIFACTS_DIR:-./artifacts}/fd001_final_evaluation/integrated_gradients.npz
+        target: /app/artifacts/fd001_final_evaluation/integrated_gradients.npz
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_DATA_DIR:-./data/raw}/test_FD001.txt
+        target: /app/data/raw/test_FD001.txt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PREDICTAI_DATA_DIR:-./data/raw}/RUL_FD001.txt
+        target: /app/data/raw/RUL_FD001.txt
+        read_only: true
+        bind:
+          create_host_path: false
+
+  mlflow:
+    profiles: [mlops]
+    image: predictai-mlflow:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: mlops/Dockerfile
+    environment:
+      MLFLOW_SERVER_ALLOWED_HOSTS: ${PREDICTAI_MLFLOW_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*,mlflow:5000}
+      MLFLOW_LOGGING_LEVEL: ${PREDICTAI_MLFLOW_LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:${PREDICTAI_MLFLOW_PORT:-5000}:5000"
+    volumes:
+      - mlflow_storage:/var/lib/mlflow
+    networks: [ingress]
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3).close()
+      interval: 15s
+      timeout: 5s
+      start_period: 45s
+      retries: 5
+
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PREDICTAI_PROMETHEUS_RETENTION:-15d}
+    ports:
+      - "127.0.0.1:${PREDICTAI_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - type: bind
+        source: ./monitoring/prometheus/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./monitoring/prometheus/alerts.yml
+        target: /etc/prometheus/rules/predictai.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - prometheus_storage:/prometheus
+    networks: [ingress]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:9090/-/healthy
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 4
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${PREDICTAI_GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${PREDICTAI_GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_SERVER_HTTP_PORT: "3000"
+    ports:
+      - "127.0.0.1:${PREDICTAI_GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana_storage:/var/lib/grafana
+      - type: bind
+        source: ./monitoring/grafana/provisioning
+        target: /etc/grafana/provisioning
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./monitoring/grafana/dashboards
+        target: /var/lib/grafana/dashboards
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [ingress]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1:3000/api/health
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+volumes:
+  mlflow_storage:
+  prometheus_storage:
+  grafana_storage:
+
+networks:
+  backend:
+    internal: true
+  ingress:
+    driver: bridge
