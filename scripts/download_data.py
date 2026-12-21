@@ -9,6 +9,7 @@ import re
 import stat
 import sys
 import tempfile
+from urllib.parse import urljoin, urlsplit
 from zipfile import BadZipFile, ZipFile
 
 import requests
@@ -19,11 +20,16 @@ SOURCE_URL = (
     "https://phm-datasets.s3.amazonaws.com/NASA/"
     "6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip"
 )
-OFFICIAL_URLS = (SOURCE_URL, "https://data.nasa.gov/docs/legacy/CMAPSSData.zip")
+DOWNLOAD_URLS = (
+    "https://zenodo.org/records/15346912/files/CMAPSSData.zip?download=1",
+    SOURCE_URL,
+    "https://data.nasa.gov/docs/legacy/CMAPSSData.zip",
+)
 REFERENCE = Path(__file__).resolve().parents[1] / "configs" / "cmapss_reference.json"
 MANIFEST = "provenance.json"
 MAX_DOWNLOAD = 100 * 1024**2
 MAX_EXPANDED = 200 * 1024**2
+MAX_REDIRECTS = 5
 DATA_NAMES = {f"{prefix}_{subset}.txt" for prefix in ("train", "test", "RUL") for subset in SUBSETS}
 DOC_SUFFIXES = {".txt", ".pdf", ".md", ".doc", ".docx", ".rtf", ".html", ".htm"}
 
@@ -41,7 +47,7 @@ def cache_is_valid(data_dir: Path, archive_digest: str | None = None) -> bool:
         files = manifest["files"]
         return (
             (
-                manifest["source_url"] in OFFICIAL_URLS
+                manifest["source_url"] in DOWNLOAD_URLS
                 or (manifest["source_url"] is None and bool(manifest.get("local_archive")))
             )
             and re.fullmatch(r"[a-f0-9]{64}", manifest["archive_sha256"]) is not None
@@ -67,21 +73,29 @@ def reference_files() -> dict[str, str]:
 
 
 def download_archive(destination: Path, url: str) -> str:
-    """Télécharge par blocs avec des délais de connexion et de lecture."""
-    digest = hashlib.sha256()
-    size = 0
-    with requests.get(url, stream=True, timeout=(10, 30), allow_redirects=False) as response:
-        response.raise_for_status()
-        if response.status_code != 200:
-            raise ValueError(f"Statut HTTP inattendu : {response.status_code}.")
-        with destination.open("wb") as stream:
-            for chunk in response.iter_content(chunk_size=1024**2):
-                size += len(chunk)
-                if size > MAX_DOWNLOAD:
-                    raise ValueError("L'archive dépasse la taille maximale prévue.")
-                digest.update(chunk)
-                stream.write(chunk)
-    return digest.hexdigest()
+    """Télécharge par blocs en suivant un nombre limité de redirections HTTPS."""
+    for _ in range(MAX_REDIRECTS + 1):
+        target = urlsplit(url)
+        if target.scheme != "https" or not target.hostname or target.username is not None:
+            raise ValueError("Le téléchargement exige une URL HTTPS sans identifiants.")
+        with requests.get(url, stream=True, timeout=(10, 30), allow_redirects=False) as response:
+            if response.is_redirect:
+                url = urljoin(response.url, response.headers["Location"])
+                continue
+            response.raise_for_status()
+            if response.status_code != 200:
+                raise ValueError(f"Statut HTTP inattendu : {response.status_code}.")
+            digest = hashlib.sha256()
+            size = 0
+            with destination.open("wb") as stream:
+                for chunk in response.iter_content(chunk_size=1024**2):
+                    size += len(chunk)
+                    if size > MAX_DOWNLOAD:
+                        raise ValueError("L'archive dépasse la taille maximale prévue.")
+                    digest.update(chunk)
+                    stream.write(chunk)
+            return digest.hexdigest()
+    raise ValueError("Trop de redirections lors du téléchargement de l’archive.")
 
 
 def extract_archive(archive_path: Path, destination: Path) -> dict[str, str]:
@@ -185,7 +199,7 @@ def main() -> int:
             staging = Path(temporary)
             if local_archive is None:
                 archive = staging / "download.zip"
-                for index, source in enumerate(OFFICIAL_URLS):
+                for index, source in enumerate(DOWNLOAD_URLS):
                     extracted = staging / f"source-{index}"
                     extracted.mkdir()
                     print(f"Téléchargement de {source}", flush=True)
@@ -201,7 +215,7 @@ def main() -> int:
                     ) as error:
                         print(f"Source indisponible : {error}", file=sys.stderr)
                 else:
-                    raise ValueError("Aucune des deux sources NASA n’a fourni l’archive.")
+                    raise ValueError("Aucune source n’a fourni une archive C-MAPSS valide.")
             else:
                 print(f"Import de l'archive locale {local_archive}", flush=True)
                 extracted = staging
