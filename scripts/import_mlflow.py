@@ -177,6 +177,7 @@ def import_runs(mlflow, client, entries):
 PACKAGE_CODE = (
     "mlops/pyfunc_model.py",
     "api/inference.py",
+    "api/monitoring.py",
     "src/models/mlp.py",
     "mlops/inference.py",
 )
@@ -258,6 +259,7 @@ def save_registry_model(mlflow, client, run_id, entry, package_path, package_key
                 "scikit-learn==1.9.1",
                 "joblib==1.6.0",
                 "mlflow==3.18.2",
+                "prometheus-client==0.27.0",
             ],
         )
         client.log_artifacts(run_id, str(output), artifact_path=package_path)

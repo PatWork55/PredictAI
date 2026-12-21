@@ -51,6 +51,14 @@ jobs:
           cache-from: type=gha,scope=predictai-dashboard
           cache-to: type=gha,scope=predictai-dashboard,mode=max
 
+      - name: Installer Python 3.12 pour la validation des données
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer NumPy et pandas aux versions du projet
+        run: python -m pip install --constraint requirements-api.txt numpy pandas
+
       - name: Préparer et vérifier les données NASA localement
         run: |
           docker info

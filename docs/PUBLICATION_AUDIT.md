@@ -2,7 +2,7 @@
 
 ## Périmètre du dépôt privé
 
-Le dépôt privé comprend le code, les tests, les configurations, la documentation, l’instantané FD001 sélectionné par `.gitignore` et les illustrations autorisées pour cet usage. Les notebooks avec sorties restent locaux. Ils peuvent afficher des extraits de données ou des graphiques dérivés.
+Le dépôt privé comprend le code, les tests, les configurations, la documentation, l’instantané FD001 sélectionné par `.gitignore`, les illustrations autorisées pour cet usage et les notebooks pédagogiques sans sorties ni données intégrées. Les originaux exécutés sont conservés dans `notebooks/.executed/`, ignoré par Git. Ils peuvent afficher des extraits de données ou des graphiques dérivés.
 
 Les données brutes, les archives, les fichiers de configuration secrets, les environnements Python, les rapports locaux, les états MLflow et les ressources visuelles facultatives obtenues séparément sont exclus. Les 12 fichiers scientifiques d’origine sont récupérés directement auprès de la NASA ou importés depuis une archive locale, puis vérifiés par empreinte. Les 24 fichiers scientifiques figés contrôlés par la CI permettent de reprendre le démonstrateur sans entraînement.
 

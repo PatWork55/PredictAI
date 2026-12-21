@@ -145,5 +145,5 @@ secrets.toml
 /dashboard/assets/images/compressor.jpg
 /dashboard/assets/images/turbine-blade.svg
 
-# Notebooks avec sorties conservés en local
-/notebooks/
+# Originaux exécutés des notebooks conservés en local
+/notebooks/.executed/
